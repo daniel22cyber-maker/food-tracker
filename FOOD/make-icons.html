@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><body>
+<canvas id="c192" width="192" height="192"></canvas>
+<canvas id="c512" width="512" height="512"></canvas>
+<script>
+function draw(canvas) {
+  const ctx = canvas.getContext('2d');
+  const s = canvas.width, r = s * 0.22;
+  // rounded bg
+  ctx.beginPath();
+  ctx.moveTo(r,0); ctx.lineTo(s-r,0);
+  ctx.quadraticCurveTo(s,0,s,r);
+  ctx.lineTo(s,s-r); ctx.quadraticCurveTo(s,s,s-r,s);
+  ctx.lineTo(r,s); ctx.quadraticCurveTo(0,s,0,s-r);
+  ctx.lineTo(0,r); ctx.quadraticCurveTo(0,0,r,0);
+  ctx.closePath();
+  const bg = ctx.createLinearGradient(0,0,s,s);
+  bg.addColorStop(0,'#1a2e1a'); bg.addColorStop(1,'#0f1117');
+  ctx.fillStyle = bg; ctx.fill();
+  // green circle
+  ctx.beginPath(); ctx.arc(s/2,s/2,s*0.36,0,Math.PI*2);
+  const gr = ctx.createRadialGradient(s/2,s/2,0,s/2,s/2,s*0.36);
+  gr.addColorStop(0,'#66BB6A'); gr.addColorStop(1,'#2E7D32');
+  ctx.fillStyle = gr; ctx.fill();
+  // emoji
+  ctx.font = `${s*0.40}px serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🥗', s/2, s/2 + s*0.03);
+}
+draw(document.getElementById('c192'));
+draw(document.getElementById('c512'));
+window._icons = {
+  i192: document.getElementById('c192').toDataURL('image/png'),
+  i512: document.getElementById('c512').toDataURL('image/png')
+};
+document.title = 'READY';
+</script>
+</body></html>

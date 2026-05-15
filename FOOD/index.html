@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>מעקב תזונה חכם</title>
+
+<!-- PWA -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#4CAF50">
+
+<!-- iOS specific -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="תזונה">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- General -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="מעקב ארוחות, קלוריות וערכים תזונתיים יומיים">
+<style>
+  :root {
+    --primary: #4CAF50;
+    --primary-dark: #388E3C;
+    --secondary: #FF7043;
+    --accent: #42A5F5;
+    --warning: #FFA726;
+    --danger: #EF5350;
+    --bg: #0f1117;
+    --card: #1a1d2e;
+    --card2: #22263a;
+    --text: #e8eaf6;
+    --text-muted: #8892b0;
+    --border: #2d3153;
+    --radius: 14px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Arial', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    direction: rtl;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    padding-top: calc(14px + env(safe-area-inset-top));
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #1a1d2e 0%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-weight: 700; }
+  .logo-icon { font-size: 1.8rem; }
+  .date-display { color: var(--text-muted); font-size: 0.9rem; }
+  .reset-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text-muted); padding: 6px 14px;
+    border-radius: 20px; cursor: pointer; font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* TABS */
+  .tabs {
+    display: flex; gap: 4px; padding: 16px 24px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 10px 20px; border: none; background: none;
+    color: var(--text-muted); cursor: pointer; font-size: 0.95rem;
+    border-bottom: 3px solid transparent; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* LAYOUT */
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .container { padding: 16px; }
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-title {
+    font-size: 1rem; font-weight: 600; color: var(--text-muted);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title span { font-size: 1.1rem; }
+
+  /* STAT CARDS */
+  .stat-card {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; text-align: center;
+  }
+  .stat-value { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+  .stat-label { color: var(--text-muted); font-size: 0.82rem; margin-top: 4px; }
+  .stat-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+
+  /* PROGRESS RINGS */
+  .ring-container { display: flex; justify-content: center; margin: 8px 0; }
+  .ring-wrap { position: relative; width: 120px; height: 120px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    text-align: center;
+  }
+  .ring-center .val { font-size: 1.4rem; font-weight: 700; }
+  .ring-center .lbl { font-size: 0.68rem; color: var(--text-muted); }
+
+  /* PROGRESS BARS */
+  .progress-section { margin-bottom: 14px; }
+  .progress-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.88rem; }
+  .progress-bar {
+    height: 10px; background: var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 10px; transition: width 0.6s ease;
+    background: var(--primary);
+  }
+  .progress-fill.protein { background: linear-gradient(90deg, #42A5F5, #1565C0); }
+  .progress-fill.carbs { background: linear-gradient(90deg, #FFA726, #E65100); }
+  .progress-fill.fat { background: linear-gradient(90deg, #EF5350, #B71C1C); }
+  .progress-fill.fiber { background: linear-gradient(90deg, #66BB6A, #2E7D32); }
+  .progress-fill.calories { background: linear-gradient(90deg, #4CAF50, #1B5E20); }
+  .progress-fill.over { background: linear-gradient(90deg, #EF5350, #B71C1C) !important; }
+
+  /* FORMS */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 0.88rem; color: var(--text-muted); margin-bottom: 6px; }
+  input, select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 14px; border-radius: 8px;
+    font-size: 0.95rem; transition: border 0.2s;
+    direction: rtl;
+  }
+  input:focus, select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(76,175,80,0.15);
+  }
+
+  /* BUTTONS */
+  .btn {
+    padding: 10px 22px; border: none; border-radius: 8px;
+    cursor: pointer; font-size: 0.95rem; font-weight: 600;
+    transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+  .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 14px; font-size: 0.82rem; }
+  .btn-block { width: 100%; justify-content: center; }
+
+  /* SEARCH */
+  .search-box { position: relative; }
+  .search-box input { padding-right: 40px; }
+  .search-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+  .dropdown {
+    position: absolute; top: calc(100% + 4px); right: 0; left: 0;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; z-index: 200; max-height: 280px; overflow-y: auto;
+    box-shadow: var(--shadow);
+  }
+  .dropdown-item {
+    padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--border);
+    transition: background 0.15s; display: flex; justify-content: space-between; align-items: center;
+  }
+  .dropdown-item:last-child { border-bottom: none; }
+  .dropdown-item:hover { background: var(--card2); }
+  .dropdown-item .food-cal { color: var(--text-muted); font-size: 0.82rem; }
+
+  /* MEAL LOG */
+  .meal-section { margin-bottom: 20px; }
+  .meal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: var(--card2); border-radius: 10px;
+    margin-bottom: 8px; cursor: pointer;
+  }
+  .meal-header:hover { background: var(--border); }
+  .meal-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .meal-total { color: var(--text-muted); font-size: 0.85rem; }
+  .meal-items { overflow: hidden; }
+  .food-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .food-item:hover { background: var(--card2); }
+  .food-item:last-child { border-bottom: none; }
+  .food-name { font-size: 0.9rem; }
+  .food-macros { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  .food-cal-badge {
+    background: var(--card2); padding: 3px 10px;
+    border-radius: 12px; font-size: 0.82rem; font-weight: 600;
+  }
+  .remove-btn {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; padding: 4px 8px; border-radius: 4px;
+    transition: color 0.2s; font-size: 1rem;
+  }
+  .remove-btn:hover { color: var(--danger); }
+
+  /* ADVICE BOX */
+  .advice-box {
+    padding: 16px 20px; border-radius: 12px; margin-top: 16px;
+    border-right: 4px solid var(--primary);
+    background: rgba(76,175,80,0.08);
+    font-size: 0.9rem; line-height: 1.6;
+  }
+  .advice-box.warning { border-right-color: var(--warning); background: rgba(255,167,38,0.08); }
+  .advice-box.danger { border-right-color: var(--danger); background: rgba(239,83,80,0.08); }
+  .advice-box.info { border-right-color: var(--accent); background: rgba(66,165,245,0.08); }
+  .advice-title { font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .advice-list { list-style: none; }
+  .advice-list li { padding: 3px 0; padding-right: 16px; position: relative; }
+  .advice-list li::before { content: "◆"; position: absolute; right: 0; font-size: 0.5rem; top: 6px; opacity: 0.7; }
+
+  /* TAGS */
+  .tag {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 0.75rem; font-weight: 600;
+  }
+  .tag-green { background: rgba(76,175,80,0.2); color: #81C784; }
+  .tag-orange { background: rgba(255,167,38,0.2); color: #FFB74D; }
+  .tag-red { background: rgba(239,83,80,0.2); color: #EF9A9A; }
+  .tag-blue { background: rgba(66,165,245,0.2); color: #90CAF9; }
+
+  /* PROFILE */
+  .profile-header {
+    background: linear-gradient(135deg, rgba(76,175,80,0.15), rgba(66,165,245,0.1));
+    border: 1px solid rgba(76,175,80,0.3);
+    border-radius: var(--radius); padding: 24px; margin-bottom: 24px;
+    text-align: center;
+  }
+  .profile-avatar { font-size: 4rem; margin-bottom: 8px; }
+  .profile-name { font-size: 1.5rem; font-weight: 700; }
+  .profile-stats { display: flex; gap: 20px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .profile-stat { text-align: center; }
+  .profile-stat .val { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+  .profile-stat .lbl { font-size: 0.75rem; color: var(--text-muted); }
+
+  /* NOTIFICATIONS */
+  .notif {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 14px 20px; border-radius: 12px;
+    box-shadow: var(--shadow); z-index: 1000;
+    max-width: 320px; transform: translateX(120%);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    font-size: 0.9rem;
+  }
+  .notif.show { transform: translateX(0); }
+  .notif.success { border-right: 4px solid var(--primary); }
+  .notif.warning { border-right: 4px solid var(--warning); }
+  .notif.info { border-right: 4px solid var(--accent); }
+
+  /* WATER TRACKER */
+  .water-cups { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .water-cup {
+    width: 42px; height: 42px; border: 2px solid var(--border);
+    border-radius: 8px; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+  }
+  .water-cup.filled { background: rgba(66,165,245,0.25); border-color: var(--accent); }
+  .water-cup:hover { transform: scale(1.1); }
+
+  /* HISTORY */
+  .history-item {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .history-item:last-child { border-bottom: none; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center; padding: 40px 20px; color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; }
+
+  /* TOOLTIP */
+  .tooltip-wrap { position: relative; cursor: help; }
+  .tooltip {
+    position: absolute; bottom: 100%; right: 50%; transform: translateX(50%);
+    background: var(--card2); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 6px; font-size: 0.78rem;
+    white-space: nowrap; display: none; z-index: 300;
+    margin-bottom: 4px;
+  }
+  .tooltip-wrap:hover .tooltip { display: block; }
+
+  /* MEAL TYPE ICONS */
+  .meal-icon { font-size: 1.2rem; }
+
+  /* ONBOARDING */
+  #onboarding {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    z-index: 500; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .onboard-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 36px; max-width: 500px; width: 100%;
+    box-shadow: var(--shadow);
+  }
+  .onboard-title { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
+  .onboard-sub { color: var(--text-muted); margin-bottom: 24px; font-size: 0.9rem; }
+  .step-dots { display: flex; gap: 6px; margin-bottom: 24px; }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all 0.3s; }
+  .step-dot.active { background: var(--primary); width: 24px; border-radius: 4px; }
+  .step-page { display: none; }
+  .step-page.active { display: block; }
+  .gender-btns { display: flex; gap: 12px; margin-top: 6px; }
+  .gender-btn {
+    flex: 1; padding: 16px; border: 2px solid var(--border);
+    background: var(--card2); border-radius: 10px; cursor: pointer;
+    text-align: center; font-size: 0.95rem; transition: all 0.2s;
+    color: var(--text);
+  }
+  .gender-btn.selected { border-color: var(--primary); background: rgba(76,175,80,0.1); color: var(--primary); }
+  .gender-btn .icon { font-size: 2rem; margin-bottom: 4px; }
+  .activity-btn {
+    width: 100%; padding: 12px 16px; border: 2px solid var(--border);
+    background: var(--card2); border-radius: 10px; cursor: pointer;
+    text-align: right; font-size: 0.9rem; transition: all 0.2s;
+    color: var(--text); display: flex; align-items: center; gap: 10px;
+    margin-bottom: 8px;
+  }
+  .activity-btn.selected { border-color: var(--primary); background: rgba(76,175,80,0.1); color: var(--primary); }
+  .activity-btn .act-icon { font-size: 1.4rem; flex-shrink: 0; }
+  .activity-btn .act-text { flex: 1; }
+  .activity-btn .act-label { font-weight: 600; }
+  .activity-btn .act-sub { font-size: 0.78rem; opacity: 0.7; margin-top: 2px; }
+
+  /* MACRO RINGS */
+  .macro-rings { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+  .macro-ring-item { text-align: center; }
+  .macro-ring-item .name { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+  .macro-ring-item .amount { font-size: 0.9rem; font-weight: 600; }
+
+  /* DAILY SCORE */
+  .score-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--card2); padding: 8px 16px; border-radius: 20px;
+    font-weight: 700; font-size: 1.1rem;
+  }
+
+  /* WEEKLY HISTORY */
+  .bar-col {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-end; gap: 4px;
+    cursor: pointer;
+  }
+  .bar-col:hover .bar-fill { filter: brightness(1.2); }
+  .bar-fill {
+    width: 100%; border-radius: 6px 6px 0 0;
+    transition: height 0.6s cubic-bezier(.34,1.56,.64,1);
+    min-height: 4px; position: relative;
+  }
+  .bar-cal-label {
+    font-size: 0.68rem; color: var(--text-muted);
+    text-align: center; white-space: nowrap;
+  }
+  .bar-day-label {
+    font-size: 0.72rem; color: var(--text-muted);
+    text-align: center; flex: 1;
+  }
+  .bar-day-label.today { color: var(--primary); font-weight: 700; }
+  .day-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); margin-bottom: 12px;
+    overflow: hidden; transition: all 0.2s;
+  }
+  .day-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; cursor: pointer; transition: background 0.15s;
+  }
+  .day-card-header:hover { background: var(--card2); }
+  .day-card-header .day-name { font-weight: 700; font-size: 0.95rem; }
+  .day-card-header .day-date { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  .day-card-header .day-cal {
+    font-size: 1.1rem; font-weight: 700;
+    padding: 4px 12px; border-radius: 20px; background: var(--card2);
+  }
+  .day-card-body { display: none; border-top: 1px solid var(--border); }
+  .day-card-body.open { display: block; }
+  .day-macro-row {
+    display: grid; grid-template-columns: repeat(4,1fr);
+    gap: 8px; padding: 12px 16px;
+    background: var(--card2); border-bottom: 1px solid var(--border);
+    font-size: 0.82rem; text-align: center;
+  }
+  .day-macro-row .macro-val { font-weight: 700; font-size: 1rem; }
+  .day-meal-item {
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; font-size: 0.85rem;
+  }
+  .day-meal-item:last-child { border-bottom: none; }
+  .day-meal-type { color: var(--text-muted); font-size: 0.78rem; }
+  .no-data-day {
+    padding: 14px 16px; color: var(--text-muted);
+    font-size: 0.85rem; font-style: italic;
+  }
+  .week-streak {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.88rem;
+  }
+  .goal-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.3s ease; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  select option { background: var(--card); }
+
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* AUTH OVERLAY */
+  #auth-overlay {
+    position: fixed; inset: 0; background: var(--bg);
+    z-index: 2000; display: flex; align-items: center; justify-content: center;
+    padding: 20px; pointer-events: all;
+  }
+  body.auth-locked { overflow: hidden; pointer-events: none; }
+  body.auth-locked #auth-overlay { pointer-events: all; }
+  .auth-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 36px; max-width: 440px; width: 100%;
+    box-shadow: var(--shadow);
+  }
+  .auth-logo { text-align: center; font-size: 3rem; margin-bottom: 8px; }
+  .auth-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; text-align: center; }
+  .auth-sub { color: var(--text-muted); margin-bottom: 24px; font-size: 0.9rem; text-align: center; }
+  .auth-panel { display: none; }
+  .auth-panel.active { display: block; }
+  .auth-link { color: var(--primary); cursor: pointer; font-size: 0.88rem; }
+  .auth-link:hover { text-decoration: underline; }
+  .auth-footer { text-align: center; margin-top: 16px; color: var(--text-muted); font-size: 0.88rem; line-height: 2; }
+  .auth-error { color: var(--danger); font-size: 0.85rem; margin-bottom: 12px; min-height: 20px; font-weight: 600; }
+  #header-user { color: var(--text-muted); font-size: 0.85rem; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <div class="auth-logo">🥗</div>
+
+    <!-- LOGIN -->
+    <div class="auth-panel active" id="auth-login">
+      <div class="auth-title">ברוך הבא!</div>
+      <div class="auth-sub">התחבר לחשבון שלך</div>
+      <div id="login-error" class="auth-error"></div>
+      <div class="form-group">
+        <label>אימייל</label>
+        <input type="email" id="login-email" placeholder="your@email.com" dir="ltr" onkeydown="if(event.key==='Enter')authLogin()">
+      </div>
+      <div class="form-group">
+        <label>סיסמא</label>
+        <input type="password" id="login-password" placeholder="••••••••" dir="ltr" onkeydown="if(event.key==='Enter')authLogin()">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="authLogin()">🔐 התחבר</button>
+      <div class="auth-footer">
+        <span class="auth-link" onclick="showAuthPanel('forgot')">שכחתי סיסמא</span><br>
+        עדיין אין לך חשבון? <span class="auth-link" onclick="showAuthPanel('register')">הרשמה עכשיו</span>
+      </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="auth-panel" id="auth-register">
+      <div class="auth-title">✨ יצירת חשבון</div>
+      <div class="auth-sub">הצטרף ועקוב אחרי התזונה שלך</div>
+      <div id="register-error" class="auth-error"></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>שם פרטי</label>
+          <input type="text" id="reg-firstname" placeholder="שם פרטי">
+        </div>
+        <div class="form-group">
+          <label>שם משפחה</label>
+          <input type="text" id="reg-lastname" placeholder="שם משפחה">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>אימייל</label>
+        <input type="email" id="reg-email" placeholder="your@email.com" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label>סיסמא</label>
+        <input type="password" id="reg-password" placeholder="לפחות 6 תווים" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label>אימות סיסמא</label>
+        <input type="password" id="reg-password2" placeholder="חזור על הסיסמא" dir="ltr" onkeydown="if(event.key==='Enter')authRegister()">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="authRegister()">✅ צור חשבון</button>
+      <div class="auth-footer">
+        כבר יש לך חשבון? <span class="auth-link" onclick="showAuthPanel('login')">התחבר</span>
+      </div>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div class="auth-panel" id="auth-forgot">
+      <div class="auth-title">🔑 איפוס סיסמא</div>
+      <div class="auth-sub">הזן את האימייל שלך לאיפוס הסיסמא</div>
+      <div id="forgot-error" class="auth-error"></div>
+      <div id="forgot-email-step">
+        <div class="form-group">
+          <label>אימייל</label>
+          <input type="email" id="forgot-email" placeholder="your@email.com" dir="ltr" onkeydown="if(event.key==='Enter')authForgotStep1()">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="authForgotStep1()">המשך ←</button>
+      </div>
+      <div id="forgot-reset-step" style="display:none">
+        <div class="form-group">
+          <label>סיסמא חדשה</label>
+          <input type="password" id="forgot-newpass" placeholder="לפחות 6 תווים" dir="ltr">
+        </div>
+        <div class="form-group">
+          <label>אימות סיסמא חדשה</label>
+          <input type="password" id="forgot-newpass2" placeholder="חזור על הסיסמא" dir="ltr" onkeydown="if(event.key==='Enter')authForgotReset()">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="authForgotReset()">💾 שמור סיסמא חדשה</button>
+      </div>
+      <div class="auth-footer">
+        <span class="auth-link" onclick="showAuthPanel('login')">← חזרה להתחברות</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div id="onboarding" style="display:none">
+  <div class="onboard-card">
+    <div class="step-dots">
+      <div class="step-dot active" id="dot0"></div>
+      <div class="step-dot" id="dot1"></div>
+      <div class="step-dot" id="dot2"></div>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="step-page active" id="step0">
+      <div class="onboard-title">👋 ברוך הבא!</div>
+      <div class="onboard-sub">בוא נגדיר את הפרופיל שלך כדי לחשב את הצרכים התזונתיים האישיים שלך</div>
+      <div class="form-group">
+        <label>שם (אופציונלי)</label>
+        <input type="text" id="ob-name" placeholder="מה שמך?">
+      </div>
+      <div class="form-group">
+        <label>מין</label>
+        <div class="gender-btns">
+          <button class="gender-btn" id="btn-male" onclick="selectGender('male')">
+            <div class="icon">👨</div>
+            <div>זכר</div>
+          </button>
+          <button class="gender-btn" id="btn-female" onclick="selectGender('female')">
+            <div class="icon">👩</div>
+            <div>נקבה</div>
+          </button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="nextStep()">המשך ←</button>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="step-page" id="step1">
+      <div class="onboard-title">📏 נתונים גופניים</div>
+      <div class="onboard-sub">נחשב את צרכי הקלוריות שלך על פי הנוסחה המדעית</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>גיל (שנים)</label>
+          <input type="number" id="ob-age" placeholder="25" min="10" max="100">
+        </div>
+        <div class="form-group">
+          <label>משקל (ק"ג)</label>
+          <input type="number" id="ob-weight" placeholder="70" min="30" max="300">
+        </div>
+        <div class="form-group">
+          <label>גובה (ס"מ)</label>
+          <input type="number" id="ob-height" placeholder="170" min="100" max="250">
+        </div>
+        <div class="form-group">
+          <label>יעד</label>
+          <select id="ob-goal">
+            <option value="lose">ירידה במשקל</option>
+            <option value="maintain" selected>שמירה על משקל</option>
+            <option value="gain">עלייה במסה</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-secondary" onclick="prevStep()">← חזרה</button>
+        <button class="btn btn-primary" style="flex:1" onclick="nextStep()">הבא ←</button>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="step-page" id="step2">
+      <div class="onboard-title">🏃 רמת פעילות</div>
+      <div class="onboard-sub">כמה פעיל אתה בשבוע?</div>
+      <input type="hidden" id="ob-activity" value="1.55">
+      <div style="margin-bottom:8px">
+        <button class="activity-btn" onclick="selectActivity('1.2', this)">
+          <span class="act-icon">🛋️</span>
+          <div class="act-text">
+            <div class="act-label">יושבני</div>
+            <div class="act-sub">ללא פעילות גופנית</div>
+          </div>
+        </button>
+        <button class="activity-btn" onclick="selectActivity('1.375', this)">
+          <span class="act-icon">🚶</span>
+          <div class="act-text">
+            <div class="act-label">פעיל קלות</div>
+            <div class="act-sub">1-3 ימי אימון בשבוע</div>
+          </div>
+        </button>
+        <button class="activity-btn selected" onclick="selectActivity('1.55', this)">
+          <span class="act-icon">🏃</span>
+          <div class="act-text">
+            <div class="act-label">פעיל מתון</div>
+            <div class="act-sub">3-5 ימי אימון בשבוע</div>
+          </div>
+        </button>
+        <button class="activity-btn" onclick="selectActivity('1.725', this)">
+          <span class="act-icon">💪</span>
+          <div class="act-text">
+            <div class="act-label">פעיל מאוד</div>
+            <div class="act-sub">6-7 ימי אימון בשבוע</div>
+          </div>
+        </button>
+        <button class="activity-btn" onclick="selectActivity('1.9', this)">
+          <span class="act-icon">🏅</span>
+          <div class="act-text">
+            <div class="act-label">ספורטאי מקצועי</div>
+            <div class="act-sub">אימונים כפולים יומיים</div>
+          </div>
+        </button>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-secondary" onclick="prevStep()">← חזרה</button>
+        <button class="btn btn-primary" style="flex:1" onclick="finishOnboarding()">🚀 התחל לעקוב!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <span class="logo-icon">🥗</span>
+    <span>מעקב תזונה</span>
+  </div>
+  <div class="date-display" id="headerDate"></div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span id="header-user" style="display:none"></span>
+    <button class="reset-btn" onclick="resetDay()">🔄 אפס יום</button>
+    <button class="reset-btn" id="logout-btn" onclick="logout()" style="display:none;border-color:var(--danger);color:var(--danger)">יציאה 🚪</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('dashboard')">📊 Dashboard</button>
+  <button class="tab" onclick="showTab('log')">🍽️ Meals</button>
+  <button class="tab" onclick="showTab('add')">➕ Add</button>
+  <button class="tab" onclick="showTab('history')">📅 Weekly</button>
+  <button class="tab" onclick="showTab('profile')">👤 Profile</button>
+</div>
+
+<!-- PAGES -->
+<div class="container">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="grid-2" style="gap:20px">
+
+      <!-- CALORIE RING -->
+      <div class="card">
+        <div class="card-title"><span>🔥</span> קלוריות היום</div>
+        <div class="ring-container">
+          <div class="ring-wrap">
+            <svg width="120" height="120" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="12"/>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--primary)" stroke-width="12"
+                stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"
+                id="calRing" style="transition:stroke-dashoffset 0.8s ease"/>
+            </svg>
+            <div class="ring-center">
+              <div class="val" id="calConsumed">0</div>
+              <div class="lbl">קלוריות</div>
+            </div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:8px">
+          <span style="color:var(--text-muted);font-size:0.85rem">מטרה: </span>
+          <span id="calGoalDisplay" style="font-weight:700"></span>
+          <span style="color:var(--text-muted);font-size:0.85rem"> | נותר: </span>
+          <span id="calRemaining" style="font-weight:700;color:var(--primary)"></span>
+        </div>
+      </div>
+
+      <!-- MACROS -->
+      <div class="card">
+        <div class="card-title"><span>⚗️</span> מאקרו-נוטריאנטים</div>
+        <div id="macroProgress"></div>
+      </div>
+
+    </div>
+
+    <!-- STATS ROW -->
+    <div class="grid-3" style="margin-top:20px">
+      <div class="stat-card">
+        <div class="stat-value" id="statProtein" style="color:#42A5F5">0g</div>
+        <div class="stat-label">חלבון</div>
+        <div class="stat-sub" id="statProteinGoal"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statCarbs" style="color:#FFA726">0g</div>
+        <div class="stat-label">פחמימות</div>
+        <div class="stat-sub" id="statCarbsGoal"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statFat" style="color:#EF5350">0g</div>
+        <div class="stat-label">שומן</div>
+        <div class="stat-sub" id="statFatGoal"></div>
+      </div>
+    </div>
+
+    <!-- WATER + SCORE -->
+    <div class="grid-2" style="margin-top:20px">
+      <div class="card">
+        <div class="card-title"><span>💧</span> שתיית מים</div>
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:6px">לחץ על כוס להוספה (כל כוס = 250מ"ל)</div>
+        <div class="water-cups" id="waterCups"></div>
+        <div style="margin-top:12px;font-size:0.9rem">
+          שתית: <strong id="waterAmount">0</strong> מ"ל / <strong>2000</strong> מ"ל מומלץ
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🏆</span> ציון תזונתי יומי</div>
+        <div style="display:flex;align-items:center;justify-content:center;height:100px">
+          <div class="score-badge">
+            <span id="scoreEmoji">🌱</span>
+            <span id="scoreValue">0</span>
+            <span style="font-size:0.75rem;color:var(--text-muted)">/100</span>
+          </div>
+        </div>
+        <div id="scoreDesc" style="text-align:center;color:var(--text-muted);font-size:0.85rem;margin-top:8px">
+          הוסף ארוחות כדי לחשב את הציון
+        </div>
+      </div>
+    </div>
+
+    <!-- ADVICE -->
+    <div id="adviceSection" style="margin-top:20px"></div>
+
+  </div>
+
+  <!-- LOG -->
+  <div class="page" id="page-log">
+    <div id="mealLog"></div>
+    <div id="logEmpty" class="empty-state">
+      <div class="icon">🍽️</div>
+      <p>עדיין לא הוספת ארוחות היום</p>
+      <p style="margin-top:8px">לחץ על "הוסף ארוחה" כדי להתחיל</p>
+    </div>
+  </div>
+
+  <!-- ADD MEAL -->
+  <div class="page" id="page-add">
+
+    <div class="grid-2">
+
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title"><span>🔍</span> חפש מזון</div>
+          <div class="form-group">
+            <label>סוג ארוחה</label>
+            <select id="mealType">
+              <option value="breakfast">🌅 ארוחת בוקר</option>
+              <option value="morning_snack">☕ ביניים בוקר</option>
+              <option value="lunch">🌞 ארוחת צהריים</option>
+              <option value="afternoon_snack">🍎 ביניים אחה"צ</option>
+              <option value="dinner">🌙 ארוחת ערב</option>
+              <option value="night_snack">🌙 נשנוש לילה</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>חפש מזון</label>
+            <div class="search-box" style="position:relative">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="foodSearch" placeholder="לדוגמה: עוף, אורז, תפוח..." oninput="searchFood(this.value)" autocomplete="off">
+              <div class="dropdown" id="foodDropdown" style="display:none"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>כמות (גרם)</label>
+            <input type="number" id="foodAmount" placeholder="100" min="1" max="2000" value="100">
+          </div>
+          <button class="btn btn-primary btn-block" onclick="addSelectedFood()">➕ הוסף לארוחה</button>
+        </div>
+
+        <!-- CUSTOM FOOD -->
+        <div class="card">
+          <div class="card-title"><span>✏️</span> הזן מזון ידנית</div>
+          <div class="form-group">
+            <label>שם המזון</label>
+            <input type="text" id="customName" placeholder="שם המזון">
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>קלוריות (ל-100ג')</label>
+              <input type="number" id="customCal" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>חלבון (ג')</label>
+              <input type="number" id="customProtein" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>פחמימות (ג')</label>
+              <input type="number" id="customCarbs" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>שומן (ג')</label>
+              <input type="number" id="customFat" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>סיבים (ג')</label>
+              <input type="number" id="customFiber" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>כמות (ג')</label>
+              <input type="number" id="customAmount" placeholder="100" value="100">
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-block" onclick="addCustomFood()">➕ הוסף מזון מותאם</button>
+        </div>
+      </div>
+
+      <!-- CURRENT MEAL PREVIEW -->
+      <div>
+        <div class="card">
+          <div class="card-title"><span>🛒</span> ארוחה נוכחית</div>
+          <div id="currentMealItems">
+            <div class="empty-state">
+              <div class="icon">🥘</div>
+              <p>לא נבחרו פריטים עדיין</p>
+            </div>
+          </div>
+          <div id="currentMealTotals" style="display:none">
+            <div class="divider"></div>
+            <div id="mealTotalsDisplay"></div>
+            <div class="divider"></div>
+            <button class="btn btn-primary btn-block" onclick="saveMeal()">✅ שמור ארוחה</button>
+          </div>
+        </div>
+
+        <!-- QUICK NUTRIENTS INFO -->
+        <div class="card" style="margin-top:20px">
+          <div class="card-title"><span>💡</span> מדד גליקמי ועצות</div>
+          <div id="nutritionTips">
+            <p style="color:var(--text-muted);font-size:0.88rem">הוסף מזון כדי לראות עצות תזונתיות</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="page" id="page-history">
+
+    <!-- WEEK SUMMARY BAR CHART -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><span>📅</span> Last 7 Days — Calorie Overview</div>
+      <div id="weekBarChart" style="display:flex;align-items:flex-end;gap:8px;height:130px;padding:0 4px"></div>
+      <div style="display:flex;justify-content:space-around;margin-top:6px" id="weekDayLabels"></div>
+    </div>
+
+    <!-- WEEKLY TOTALS -->
+    <div class="grid-3" style="margin-bottom:20px" id="weeklyTotals"></div>
+
+    <!-- DAILY CARDS -->
+    <div id="weeklyDayCards"></div>
+
+  </div>
+
+  <!-- PROFILE -->
+  <div class="page" id="page-profile">
+    <div class="profile-header" id="profileHeader"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>⚙️</span> ערוך פרופיל</div>
+        <div class="form-group">
+          <label>שם</label>
+          <input type="text" id="prof-name">
+        </div>
+        <div class="form-group">
+          <label>גיל</label>
+          <input type="number" id="prof-age">
+        </div>
+        <div class="form-group">
+          <label>משקל (ק"ג)</label>
+          <input type="number" id="prof-weight">
+        </div>
+        <div class="form-group">
+          <label>גובה (ס"מ)</label>
+          <input type="number" id="prof-height">
+        </div>
+        <div class="form-group">
+          <label>מין</label>
+          <select id="prof-gender">
+            <option value="male">זכר</option>
+            <option value="female">נקבה</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>רמת פעילות</label>
+          <select id="prof-activity">
+            <option value="1.2">יושבני</option>
+            <option value="1.375">פעיל קלות</option>
+            <option value="1.55">פעיל מתון</option>
+            <option value="1.725">פעיל מאוד</option>
+            <option value="1.9">ספורטאי מקצועי</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>יעד</label>
+          <select id="prof-goal">
+            <option value="lose">ירידה במשקל</option>
+            <option value="maintain">שמירה על משקל</option>
+            <option value="gain">עלייה במסה</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="saveProfile()">💾 שמור שינויים</button>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title"><span>🎯</span> יעדים תזונתיים</div>
+          <div id="goalsDisplay"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>📖</span> מידע תזונתי כללי</div>
+          <div style="font-size:0.85rem;line-height:1.8;color:var(--text-muted)">
+            <p><strong style="color:var(--text)">BMR</strong> — קצב מטבולי בסיסי: הקלוריות שגוף צורך במנוחה מוחלטת</p>
+            <div class="divider"></div>
+            <p><strong style="color:var(--text)">TDEE</strong> — צריכת אנרגיה יומית כוללת: BMR × מקדם פעילות</p>
+            <div class="divider"></div>
+            <p><strong style="color:var(--text)">חלבון</strong> — 0.8-1.6 גרם לק"ג משקל גוף ליום לשמירה על מסת שריר</p>
+            <div class="divider"></div>
+            <p><strong style="color:var(--text)">סיבים</strong> — 25-38 גרם ביום לתפקוד תקין של מערכת העיכול</p>
+            <div class="divider"></div>
+            <p><strong style="color:var(--text)">מים</strong> — 35 מ"ל לכל ק"ג משקל גוף ביום (מינימום 2 ליטר)</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif"></div>
+
+<script>
+// ========================
+// FOOD DATABASE (Hebrew)
+// ========================
+const FOODS = [
+  // ירקות
+  {name:"עגבנייה", cal:18, protein:0.9, carbs:3.9, fat:0.2, fiber:1.2, category:"ירקות"},
+  {name:"מלפפון", cal:15, protein:0.7, carbs:3.6, fat:0.1, fiber:0.5, category:"ירקות"},
+  {name:"גזר", cal:41, protein:0.9, carbs:9.6, fat:0.2, fiber:2.8, category:"ירקות"},
+  {name:"ברוקולי", cal:34, protein:2.8, carbs:6.6, fat:0.4, fiber:2.6, category:"ירקות"},
+  {name:"תרד", cal:23, protein:2.9, carbs:3.6, fat:0.4, fiber:2.2, category:"ירקות"},
+  {name:"חסה", cal:15, protein:1.4, carbs:2.9, fat:0.2, fiber:1.3, category:"ירקות"},
+  {name:"פלפל אדום", cal:31, protein:1, carbs:6, fat:0.3, fiber:2.1, category:"ירקות"},
+  {name:"פלפל ירוק", cal:20, protein:0.9, carbs:4.6, fat:0.2, fiber:1.7, category:"ירקות"},
+  {name:"בצל", cal:40, protein:1.1, carbs:9.3, fat:0.1, fiber:1.7, category:"ירקות"},
+  {name:"שום", cal:149, protein:6.4, carbs:33, fat:0.5, fiber:2.1, category:"ירקות"},
+  {name:"קישוא", cal:17, protein:1.2, carbs:3.1, fat:0.3, fiber:1, category:"ירקות"},
+  {name:"חציל", cal:25, protein:1, carbs:5.9, fat:0.2, fiber:3, category:"ירקות"},
+  {name:"כרובית", cal:25, protein:1.9, carbs:5, fat:0.3, fiber:2, category:"ירקות"},
+  {name:"כרוב", cal:25, protein:1.3, carbs:5.8, fat:0.1, fiber:2.5, category:"ירקות"},
+  {name:"תפוח אדמה", cal:77, protein:2, carbs:17, fat:0.1, fiber:2.2, category:"ירקות"},
+  {name:"בטטה", cal:86, protein:1.6, carbs:20, fat:0.1, fiber:3, category:"ירקות"},
+  {name:"אפונה", cal:81, protein:5.4, carbs:14.5, fat:0.4, fiber:5.1, category:"ירקות"},
+  {name:"תירס", cal:86, protein:3.2, carbs:19, fat:1.2, fiber:2.7, category:"ירקות"},
+
+  // פירות
+  {name:"תפוח", cal:52, protein:0.3, carbs:13.8, fat:0.2, fiber:2.4, category:"פירות"},
+  {name:"בננה", cal:89, protein:1.1, carbs:23, fat:0.3, fiber:2.6, category:"פירות"},
+  {name:"תפוז", cal:47, protein:0.9, carbs:12, fat:0.1, fiber:2.4, category:"פירות"},
+  {name:"ענבים", cal:67, protein:0.6, carbs:17, fat:0.4, fiber:0.9, category:"פירות"},
+  {name:"אבטיח", cal:30, protein:0.6, carbs:7.6, fat:0.2, fiber:0.4, category:"פירות"},
+  {name:"מלון", cal:34, protein:0.8, carbs:8.2, fat:0.2, fiber:0.9, category:"פירות"},
+  {name:"תות שדה", cal:33, protein:0.7, carbs:8, fat:0.3, fiber:2, category:"פירות"},
+  {name:"אפרסק", cal:39, protein:0.9, carbs:10, fat:0.3, fiber:1.5, category:"פירות"},
+  {name:"מנגו", cal:60, protein:0.8, carbs:15, fat:0.4, fiber:1.6, category:"פירות"},
+  {name:"אנanas", cal:50, protein:0.5, carbs:13, fat:0.1, fiber:1.4, category:"פירות"},
+  {name:"אבוקדו", cal:160, protein:2, carbs:9, fat:15, fiber:7, category:"פירות"},
+  {name:"לימון", cal:29, protein:1.1, carbs:9.3, fat:0.3, fiber:2.8, category:"פירות"},
+
+  // חלבונים
+  {name:"חזה עוף", cal:165, protein:31, carbs:0, fat:3.6, fiber:0, category:"בשר ועוף"},
+  {name:"ירך עוף", cal:209, protein:26, carbs:0, fat:10.9, fiber:0, category:"בשר ועוף"},
+  {name:"בשר טחון בקר (80%)", cal:254, protein:26, carbs:0, fat:17, fiber:0, category:"בשר ועוף"},
+  {name:"סטייק בקר", cal:271, protein:26, carbs:0, fat:18, fiber:0, category:"בשר ועוף"},
+  {name:"הודו (פרגית)", cal:189, protein:29, carbs:0, fat:7.4, fiber:0, category:"בשר ועוף"},
+  {name:"שניצל עוף מטוגן", cal:290, protein:26, carbs:13, fat:15, fiber:0.5, category:"בשר ועוף"},
+  {name:"טונה בשמן", cal:198, protein:29, carbs:0, fat:9, fiber:0, category:"דגים"},
+  {name:"טונה במים", cal:116, protein:25.5, carbs:0, fat:1, fiber:0, category:"דגים"},
+  {name:"סלמון", cal:208, protein:20, carbs:0, fat:13, fiber:0, category:"דגים"},
+  {name:"בס ים", cal:124, protein:24, carbs:0, fat:2.5, fiber:0, category:"דגים"},
+  {name:"שרימפס", cal:99, protein:24, carbs:0.2, fat:0.3, fiber:0, category:"דגים"},
+  {name:"ביצה (שלמה)", cal:143, protein:13, carbs:0.7, fat:10, fiber:0, category:"ביצים"},
+  {name:"חלבון ביצה", cal:52, protein:11, carbs:0.7, fat:0.2, fiber:0, category:"ביצים"},
+  {name:"ביצה מקושקשת", cal:149, protein:10, carbs:1.6, fat:11, fiber:0, category:"ביצים"},
+
+  // מוצרי חלב
+  {name:"גבינה 5%", cal:62, protein:11, carbs:3.4, fat:0.7, fiber:0, category:"חלב"},
+  {name:"גבינה צהובה", cal:403, protein:25, carbs:1.3, fat:33, fiber:0, category:"חלב"},
+  {name:"יוגורט 0%", cal:59, protein:10, carbs:6.7, fat:0.2, fiber:0, category:"חלב"},
+  {name:"יוגורט שמן", cal:97, protein:9, carbs:5, fat:5, fiber:0, category:"חלב"},
+  {name:"חלב 1%", cal:42, protein:3.5, carbs:5, fat:1, fiber:0, category:"חלב"},
+  {name:"חלב 3%", cal:61, protein:3.2, carbs:4.8, fat:3.3, fiber:0, category:"חלב"},
+  {name:"קוטג'", cal:98, protein:11, carbs:3.4, fat:4.3, fiber:0, category:"חלב"},
+  {name:"שמנת חמוצה 15%", cal:172, protein:2.9, carbs:3.5, fat:15, fiber:0, category:"חלב"},
+  {name:"פרמזן", cal:431, protein:38, carbs:4.1, fat:29, fiber:0, category:"חלב"},
+
+  // דגנים ולחם
+  {name:"לחם לבן", cal:265, protein:9, carbs:51, fat:3.2, fiber:2.7, category:"דגנים"},
+  {name:"לחם שיפון", cal:259, protein:8.5, carbs:48, fat:3.3, fiber:6.2, category:"דגנים"},
+  {name:"לחם מחיטה מלאה", cal:247, protein:13, carbs:41, fat:4.2, fiber:6.8, category:"דגנים"},
+  {name:"פיתה לבנה", cal:275, protein:9, carbs:55, fat:1.5, fiber:2.2, category:"דגנים"},
+  {name:"פיתה מחיטה מלאה", cal:265, protein:10, carbs:52, fat:2.5, fiber:5, category:"דגנים"},
+  {name:"אורז לבן מבושל", cal:130, protein:2.7, carbs:28, fat:0.3, fiber:0.4, category:"דגנים"},
+  {name:"אורז חום מבושל", cal:112, protein:2.3, carbs:23, fat:0.9, fiber:1.8, category:"דגנים"},
+  {name:"פסטה מבושלת", cal:131, protein:5, carbs:25, fat:1.1, fiber:1.8, category:"דגנים"},
+  {name:"קינואה מבושלת", cal:120, protein:4.4, carbs:21.3, fat:1.9, fiber:2.8, category:"דגנים"},
+  {name:"שיבולת שועל", cal:389, protein:17, carbs:66, fat:7, fiber:10.6, category:"דגנים"},
+  {name:"קוסקוס מבושל", cal:112, protein:3.8, carbs:23, fat:0.2, fiber:1.4, category:"דגנים"},
+  {name:"בורגול מבושל", cal:83, protein:3.1, carbs:18.6, fat:0.2, fiber:4.5, category:"דגנים"},
+
+  // קטניות
+  {name:"עדשים מבושלות", cal:116, protein:9, carbs:20, fat:0.4, fiber:7.9, category:"קטניות"},
+  {name:"חומוס מבושל", cal:164, protein:8.9, carbs:27, fat:2.6, fiber:7.6, category:"קטניות"},
+  {name:"שעועית שחורה", cal:132, protein:8.9, carbs:24, fat:0.5, fiber:8.7, category:"קטניות"},
+  {name:"שעועית לבנה", cal:127, protein:8.7, carbs:22.8, fat:0.5, fiber:6.3, category:"קטניות"},
+  {name:"ממרח חומוס", cal:177, protein:8, carbs:14, fat:10, fiber:3.9, category:"קטניות"},
+
+  // שמנים ושומנים
+  {name:"שמן זית", cal:884, protein:0, carbs:0, fat:100, fiber:0, category:"שומנים"},
+  {name:"שמן חמניות", cal:884, protein:0, carbs:0, fat:100, fiber:0, category:"שומנים"},
+  {name:"חמאה", cal:717, protein:0.9, carbs:0.1, fat:81, fiber:0, category:"שומנים"},
+  {name:"טחינה גולמית", cal:595, protein:17, carbs:21, fat:54, fiber:9.3, category:"שומנים"},
+
+  // אגוזים וזרעים
+  {name:"אגוזי מלך", cal:654, protein:15, carbs:14, fat:65, fiber:6.7, category:"אגוזים"},
+  {name:"שקדים", cal:579, protein:21, carbs:22, fat:50, fiber:12.5, category:"אגוזים"},
+  {name:"אגוזי קשיו", cal:553, protein:18, carbs:30, fat:44, fiber:3.3, category:"אגוזים"},
+  {name:"פיסטוקים", cal:562, protein:20, carbs:28, fat:45, fiber:10.3, category:"אגוזים"},
+  {name:"חמניות זרעים", cal:584, protein:21, carbs:20, fat:51, fiber:8.6, category:"אגוזים"},
+  {name:"חמאת בוטנים", cal:588, protein:25, carbs:20, fat:50, fiber:6, category:"אגוזים"},
+
+  // מזון מהיר ומעובד
+  {name:"פיצה (פרוסה)", cal:266, protein:11, carbs:33, fat:10, fiber:2.3, category:"מזון מהיר"},
+  {name:"המבורגר", cal:295, protein:17, carbs:24, fat:14, fiber:1.3, category:"מזון מהיר"},
+  {name:"צ'יפס", cal:312, protein:3.4, carbs:41, fat:15, fiber:3.8, category:"מזון מהיר"},
+  {name:"שקשוקה (מנה)", cal:287, protein:14, carbs:12, fat:20, fiber:2.8, category:"מזון מהיר"},
+  {name:"פלאפל כדור", cal:333, protein:13, carbs:31, fat:18, fiber:4.9, category:"מזון מהיר"},
+  {name:"שווארמה (100ג')", cal:235, protein:22, carbs:5, fat:14, fiber:0.5, category:"מזון מהיר"},
+
+  // שתייה
+  {name:"קפה שחור", cal:2, protein:0.3, carbs:0, fat:0, fiber:0, category:"שתייה"},
+  {name:"קפה עם חלב", cal:42, protein:2.3, carbs:4.2, fat:1.6, fiber:0, category:"שתייה"},
+  {name:"מיץ תפוזים טבעי", cal:45, protein:0.7, carbs:10.4, fat:0.2, fiber:0.2, category:"שתייה"},
+  {name:"שייק חלבון", cal:120, protein:20, carbs:7, fat:2, fiber:1, category:"שתייה"},
+  {name:"תה ירוק", cal:2, protein:0.2, carbs:0.5, fat:0, fiber:0, category:"שתייה"},
+
+  // חטיפים ומתוקים
+  {name:"שוקולד מריר 70%", cal:598, protein:7.8, carbs:46, fat:42, fiber:10.9, category:"מתוקים"},
+  {name:"שוקולד חלב", cal:535, protein:7.7, carbs:60, fat:30, fiber:3.4, category:"מתוקים"},
+  {name:"עוגיות אוריאו (3)", cal:160, protein:1.5, carbs:25, fat:7, fiber:0.5, category:"מתוקים"},
+  {name:"גלידה וניל", cal:207, protein:3.5, carbs:24, fat:11, fiber:0, category:"מתוקים"},
+  {name:"חטיף במבה", cal:571, protein:11, carbs:51, fat:36, fiber:3, category:"מתוקים"},
+  {name:"חטיף ביסלי", cal:465, protein:7, carbs:66, fat:20, fiber:2, category:"מתוקים"},
+  {name:"דבש", cal:304, protein:0.3, carbs:82, fat:0, fiber:0.2, category:"מתוקים"},
+];
+
+// ========================
+// SAFE LOCALSTORAGE WRAPPER (user-prefixed)
+// ========================
+const _memStore = {};
+let currentUser = null; // set to user's email after login
+
+function lsSet(key, val) {
+  const k = currentUser ? `${currentUser}:${key}` : key;
+  _memStore[k] = val;
+  try { localStorage.setItem(k, val); } catch(e) {}
+}
+function lsGet(key) {
+  const k = currentUser ? `${currentUser}:${key}` : key;
+  try { return localStorage.getItem(k) || _memStore[k] || null; } catch(e) { return _memStore[k] || null; }
+}
+
+// ========================
+// APP STATE
+// ========================
+let profile = {};
+let todayLog = {};
+let waterCups = 0;
+let currentMealItems = [];
+let selectedFood = null;
+let currentStep = 0;
+let selectedGender = '';
+
+// ========================
+// AUTH HELPERS
+// ========================
+async function hashPassword(pass) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+function getUsers() {
+  try { return JSON.parse(localStorage.getItem('_app_users') || '{}'); } catch(e) { return {}; }
+}
+function saveUsers(u) {
+  try { localStorage.setItem('_app_users', JSON.stringify(u)); } catch(e) {}
+}
+
+function showAuthPanel(panel) {
+  document.querySelectorAll('.auth-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('auth-' + panel)?.classList.add('active');
+  ['login-error','register-error','forgot-error'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '';
+  });
+  if (panel === 'forgot') {
+    document.getElementById('forgot-email-step').style.display = 'block';
+    document.getElementById('forgot-reset-step').style.display = 'none';
+    document.getElementById('forgot-email').value = '';
+    document.getElementById('forgot-newpass').value = '';
+    document.getElementById('forgot-newpass2').value = '';
+  }
+}
+
+async function authLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  if (!email || !pass) { errEl.textContent = '⚠️ מלא את כל השדות'; return; }
+  const users = getUsers();
+  if (!users[email]) { errEl.textContent = '❌ משתמש לא קיים במערכת'; return; }
+  const hash = await hashPassword(pass);
+  if (users[email].password !== hash) { errEl.textContent = '❌ סיסמא שגויה'; return; }
+  _loginSuccess(email, users[email]);
+}
+
+async function authRegister() {
+  const firstName = document.getElementById('reg-firstname').value.trim();
+  const lastName  = document.getElementById('reg-lastname').value.trim();
+  const email     = document.getElementById('reg-email').value.trim().toLowerCase();
+  const pass      = document.getElementById('reg-password').value;
+  const pass2     = document.getElementById('reg-password2').value;
+  const errEl     = document.getElementById('register-error');
+  if (!firstName || !lastName || !email || !pass || !pass2) {
+    errEl.textContent = '⚠️ מלא את כל השדות'; return;
+  }
+  if (!email.includes('@') || !email.includes('.')) {
+    errEl.textContent = '❌ כתובת אימייל לא תקינה'; return;
+  }
+  if (pass.length < 6) { errEl.textContent = '❌ הסיסמא חייבת להכיל לפחות 6 תווים'; return; }
+  if (pass !== pass2)  { errEl.textContent = '❌ הסיסמאות אינן תואמות'; return; }
+  const users = getUsers();
+  if (users[email]) { errEl.textContent = '❌ האימייל כבר רשום במערכת'; return; }
+  const hash = await hashPassword(pass);
+  users[email] = { firstName, lastName, email, password: hash };
+  saveUsers(users);
+  _loginSuccess(email, users[email], `✅ ברוך הבא, ${firstName}!`);
+}
+
+let _forgotEmail = '';
+function authForgotStep1() {
+  const email = document.getElementById('forgot-email').value.trim().toLowerCase();
+  const errEl = document.getElementById('forgot-error');
+  const users = getUsers();
+  if (!email) { errEl.textContent = '⚠️ הזן כתובת אימייל'; return; }
+  if (!users[email]) { errEl.textContent = '❌ האימייל לא נמצא במערכת'; return; }
+  _forgotEmail = email;
+  errEl.textContent = '';
+  document.getElementById('forgot-email-step').style.display = 'none';
+  document.getElementById('forgot-reset-step').style.display = 'block';
+}
+
+async function authForgotReset() {
+  const pass  = document.getElementById('forgot-newpass').value;
+  const pass2 = document.getElementById('forgot-newpass2').value;
+  const errEl = document.getElementById('forgot-error');
+  if (!pass || !pass2) { errEl.textContent = '⚠️ מלא את כל השדות'; return; }
+  if (pass.length < 6) { errEl.textContent = '❌ הסיסמא חייבת להכיל לפחות 6 תווים'; return; }
+  if (pass !== pass2)  { errEl.textContent = '❌ הסיסמאות אינן תואמות'; return; }
+  const users = getUsers();
+  users[_forgotEmail].password = await hashPassword(pass);
+  saveUsers(users);
+  _forgotEmail = '';
+  showAuthPanel('login');
+  showNotif('✅ הסיסמא עודכנה! התחבר עם הסיסמא החדשה.', 'success');
+}
+
+function _loginSuccess(email, user, notifMsg) {
+  currentUser = email;
+  try { sessionStorage.setItem('currentUser', email); } catch(e) {}
+  document.getElementById('auth-overlay').style.display = 'none';
+  document.body.classList.remove('auth-locked');
+  _updateHeaderUser(user);
+  // reset app state for fresh load
+  profile = {}; todayLog = {}; waterCups = 0; currentMealItems = []; selectedFood = null;
+  currentStep = 0; selectedGender = '';
+  cleanOldData();
+  init();
+  if (notifMsg) setTimeout(() => showNotif(notifMsg, 'success'), 400);
+}
+
+function logout() {
+  currentUser = null;
+  try { sessionStorage.removeItem('currentUser'); } catch(e) {}
+  document.body.classList.add('auth-locked');
+  profile = {}; todayLog = {}; waterCups = 0; currentMealItems = [];
+  document.getElementById('header-user').style.display = 'none';
+  document.getElementById('logout-btn').style.display = 'none';
+  document.getElementById('auth-overlay').style.display = 'flex';
+  showAuthPanel('login');
+  // clear login fields
+  ['login-email','login-password'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+}
+
+function _updateHeaderUser(user) {
+  const el = document.getElementById('header-user');
+  if (el) { el.textContent = `👤 ${user.firstName} ${user.lastName}`; el.style.display = 'inline'; }
+  const lb = document.getElementById('logout-btn');
+  if (lb) lb.style.display = 'inline-flex';
+}
+
+function checkSession() {
+  try {
+    const saved = sessionStorage.getItem('currentUser');
+    if (saved) {
+      const users = getUsers();
+      if (users[saved]) {
+        currentUser = saved;
+        document.getElementById('auth-overlay').style.display = 'none';
+        _updateHeaderUser(users[saved]);
+        return true;
+      }
+    }
+  } catch(e) {}
+  return false;
+}
+
+const MEAL_TYPES = {
+  breakfast: {label:"ארוחת בוקר", icon:"🌅"},
+  morning_snack: {label:"ביניים בוקר", icon:"☕"},
+  lunch: {label:"ארוחת צהריים", icon:"🌞"},
+  afternoon_snack: {label:"ביניים אחה\"צ", icon:"🍎"},
+  dinner: {label:"ארוחת ערב", icon:"🌙"},
+  night_snack: {label:"נשנוש לילה", icon:"🌙"},
+};
+
+// ========================
+// INIT
+// ========================
+function init() {
+  const savedProfile = lsGet('nutritionProfile');
+  const savedLog = lsGet('nutritionLog_' + getToday());
+  const savedWater = lsGet('nutritionWater_' + getToday());
+
+  if (savedLog) todayLog = JSON.parse(savedLog);
+  if (savedWater) waterCups = parseInt(savedWater);
+
+  if (savedProfile) {
+    profile = JSON.parse(savedProfile);
+    document.getElementById('onboarding').style.display = 'none';
+    loadApp();
+  } else if (currentUser) {
+    // New user with no profile — show onboarding ONLY if authenticated
+    document.getElementById('onboarding').style.display = 'flex';
+  } else {
+    // Not authenticated — keep everything hidden
+    document.getElementById('onboarding').style.display = 'none';
+  }
+
+  setInterval(() => {
+    document.getElementById('headerDate').textContent = new Date().toLocaleDateString('he-IL', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  }, 1000);
+  document.getElementById('headerDate').textContent = new Date().toLocaleDateString('he-IL', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  initWaterCups();
+}
+
+function getToday() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function loadApp() {
+  calculateGoals();
+  updateDashboard();
+  renderMealLog();
+  renderProfile();
+  initWaterCups();
+}
+
+// ========================
+// ONBOARDING
+// ========================
+function selectActivity(val, btn) {
+  document.getElementById('ob-activity').value = val;
+  document.querySelectorAll('.activity-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function selectGender(g) {
+  selectedGender = g;
+  document.getElementById('btn-male').classList.toggle('selected', g === 'male');
+  document.getElementById('btn-female').classList.toggle('selected', g === 'female');
+}
+
+function nextStep() {
+  if (currentStep === 0 && !selectedGender) {
+    showNotif('⚠️ בחר מין להמשך', 'warning'); return;
+  }
+  if (currentStep === 1) {
+    const age = document.getElementById('ob-age').value;
+    const weight = document.getElementById('ob-weight').value;
+    const height = document.getElementById('ob-height').value;
+    if (!age || !weight || !height) {
+      showNotif('⚠️ מלא את כל השדות', 'warning'); return;
+    }
+  }
+  currentStep++;
+  updateStepUI();
+}
+
+function prevStep() {
+  currentStep--;
+  updateStepUI();
+}
+
+function updateStepUI() {
+  document.querySelectorAll('.step-page').forEach((p,i) => p.classList.toggle('active', i === currentStep));
+  document.querySelectorAll('.step-dot').forEach((d,i) => d.classList.toggle('active', i <= currentStep));
+}
+
+function finishOnboarding() {
+  const activity = document.getElementById('ob-activity').value || '1.55';
+  profile = {
+    name: document.getElementById('ob-name').value || 'משתמש',
+    gender: selectedGender || 'male',
+    age: parseInt(document.getElementById('ob-age').value) || 25,
+    weight: parseFloat(document.getElementById('ob-weight').value) || 70,
+    height: parseFloat(document.getElementById('ob-height').value) || 170,
+    goal: document.getElementById('ob-goal').value || 'maintain',
+    activity: parseFloat(activity) || 1.55,
+  };
+  lsSet('nutritionProfile', JSON.stringify(profile));
+  document.getElementById('onboarding').style.display = 'none';
+  loadApp();
+  showNotif('✅ פרופיל נוצר בהצלחה!', 'success');
+}
+
+// ========================
+// CALORIE CALCULATION (Mifflin-St Jeor)
+// ========================
+function calculateGoals() {
+  const {gender, age, weight, height, activity, goal} = profile;
+  let bmr;
+  if (gender === 'male') {
+    bmr = 10*weight + 6.25*height - 5*age + 5;
+  } else {
+    bmr = 10*weight + 6.25*height - 5*age - 161;
+  }
+  let tdee = bmr * activity;
+
+  let calGoal = tdee;
+  if (goal === 'lose') calGoal = tdee - 500;
+  if (goal === 'gain') calGoal = tdee + 300;
+
+  profile.bmr = Math.round(bmr);
+  profile.tdee = Math.round(tdee);
+  profile.calGoal = Math.round(calGoal);
+
+  // Macro goals
+  profile.proteinGoal = Math.round(weight * (goal === 'gain' ? 1.6 : 1.2));
+  profile.fatGoal = Math.round(calGoal * 0.25 / 9);
+  profile.carbGoal = Math.round((calGoal - profile.proteinGoal*4 - profile.fatGoal*9) / 4);
+  profile.fiberGoal = 30;
+}
+
+// ========================
+// TOTALS
+// ========================
+function getTotals() {
+  let totals = {cal:0, protein:0, carbs:0, fat:0, fiber:0};
+  Object.values(todayLog).forEach(meal => {
+    meal.forEach(item => {
+      totals.cal += item.cal;
+      totals.protein += item.protein;
+      totals.carbs += item.carbs;
+      totals.fat += item.fat;
+      totals.fiber += item.fiber;
+    });
+  });
+  return {
+    cal: Math.round(totals.cal),
+    protein: Math.round(totals.protein),
+    carbs: Math.round(totals.carbs),
+    fat: Math.round(totals.fat),
+    fiber: Math.round(totals.fiber),
+  };
+}
+
+// ========================
+// DASHBOARD
+// ========================
+function updateDashboard() {
+  const t = getTotals();
+  const g = profile;
+
+  // Calorie ring
+  const pct = Math.min(t.cal / g.calGoal, 1);
+  const circumference = 314;
+  const offset = circumference - (pct * circumference);
+  const ring = document.getElementById('calRing');
+  if (ring) {
+    ring.style.strokeDashoffset = offset;
+    ring.style.stroke = t.cal > g.calGoal ? 'var(--danger)' : 'var(--primary)';
+  }
+
+  document.getElementById('calConsumed').textContent = t.cal;
+  document.getElementById('calGoalDisplay').textContent = g.calGoal;
+  const remaining = g.calGoal - t.cal;
+  const remEl = document.getElementById('calRemaining');
+  if (remEl) {
+    remEl.textContent = remaining > 0 ? remaining : '0 (הגעת ליעד!)';
+    remEl.style.color = remaining < 0 ? 'var(--danger)' : 'var(--primary)';
+  }
+
+  // Macro progress bars
+  const macros = [
+    {label:'חלבון', val:t.protein, goal:g.proteinGoal, cls:'protein', unit:'g'},
+    {label:'פחמימות', val:t.carbs, goal:g.carbGoal, cls:'carbs', unit:'g'},
+    {label:'שומן', val:t.fat, goal:g.fatGoal, cls:'fat', unit:'g'},
+    {label:'סיבים', val:t.fiber, goal:g.fiberGoal, cls:'fiber', unit:'g'},
+  ];
+  const macroEl = document.getElementById('macroProgress');
+  if (macroEl) {
+    macroEl.innerHTML = macros.map(m => {
+      const pct = Math.min((m.val/m.goal)*100, 100);
+      const over = m.val > m.goal;
+      return `<div class="progress-section">
+        <div class="progress-header">
+          <span>${m.label}</span>
+          <span>${m.val}${m.unit} / ${m.goal}${m.unit}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill ${m.cls} ${over?'over':''}" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Stat cards
+  setEl('statProtein', t.protein + 'g');
+  setEl('statCarbs', t.carbs + 'g');
+  setEl('statFat', t.fat + 'g');
+  setEl('statProteinGoal', `יעד: ${g.proteinGoal}g`);
+  setEl('statCarbsGoal', `יעד: ${g.carbGoal}g`);
+  setEl('statFatGoal', `יעד: ${g.fatGoal}g`);
+
+  // Score
+  updateScore(t);
+
+  // Advice
+  renderAdvice(t);
+}
+
+function setEl(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function updateScore(t) {
+  const g = profile;
+  let score = 0;
+  const calPct = t.cal / g.calGoal;
+  if (calPct >= 0.8 && calPct <= 1.1) score += 30;
+  else if (calPct >= 0.6 && calPct <= 1.2) score += 15;
+
+  const protPct = t.protein / g.proteinGoal;
+  if (protPct >= 0.8) score += 25;
+  else if (protPct >= 0.5) score += 12;
+
+  if (t.fiber >= g.fiberGoal * 0.8) score += 20;
+  else if (t.fiber >= g.fiberGoal * 0.5) score += 10;
+
+  const waterMl = waterCups * 250;
+  if (waterMl >= 2000) score += 15;
+  else if (waterMl >= 1000) score += 8;
+
+  if (Object.keys(todayLog).length >= 3) score += 10;
+
+  const emojis = ['😴','🌱','🌿','💪','🏆'];
+  const emoji = emojis[Math.min(Math.floor(score/25), 4)];
+  const descs = ['התחל לתעד ארוחות','ממשיך בצעדים קטנים','על המסלול הנכון!','תזונה טובה מאוד!','מדהים! תזונה מושלמת!'];
+
+  setEl('scoreEmoji', emoji);
+  setEl('scoreValue', score);
+  setEl('scoreDesc', descs[Math.min(Math.floor(score/25), 4)]);
+}
+
+// ========================
+// ADVICE
+// ========================
+function renderAdvice(t) {
+  const g = profile;
+  const adviceEl = document.getElementById('adviceSection');
+  if (!adviceEl) return;
+
+  let advices = [];
+  const calPct = g.calGoal > 0 ? t.cal / g.calGoal : 0;
+  const hour = new Date().getHours();
+
+  // Calorie advice
+  if (t.cal === 0) {
+    advices.push({type:'info', icon:'🌅', title:'ברוך הבא ליום חדש!', items:[
+      'תתחיל לתעד את הארוחות שלך',
+      'ארוחת בוקר מומלצת: 20-25% מהקלוריות היומיות',
+      `מטרת הקלוריות שלך היום: ${g.calGoal} קלוריות`
+    ]});
+  } else if (calPct > 1.15) {
+    advices.push({type:'danger', icon:'⚠️', title:'חרגת מיעד הקלוריות!', items:[
+      `צרכת ${t.cal} קלוריות מתוך יעד של ${g.calGoal}`,
+      'מומלץ לבחור ירקות וחלבון לארוחות הבאות',
+      'הימנע ממזון מעובד ומשקאות ממותקים',
+      'פעילות גופנית יכולה לאזן את העודף'
+    ]});
+  } else if (calPct > 0.85) {
+    advices.push({type:'success', icon:'✅', title:'אתה בטווח הקלוריות האידיאלי!', items:[
+      `נותרו לך ${g.calGoal - t.cal} קלוריות להיום`,
+      'המשך כך — אתה עושה עבודה מצוינת',
+      'הקפד על תזמון נכון של הארוחות'
+    ]});
+  } else if (hour >= 14 && calPct < 0.5) {
+    advices.push({type:'warning', icon:'🍽️', title:'שים לב — אכלת מעט מדי', items:[
+      'דילוג על ארוחות פוגע בחילוף החומרים',
+      'מומלץ לאכול כל 3-4 שעות',
+      'ארוחה קטנה עכשיו תעזור לשמור על אנרגיה'
+    ]});
+  }
+
+  // Protein advice
+  if (t.cal > 0 && t.protein < g.proteinGoal * 0.6) {
+    advices.push({type:'warning', icon:'💪', title:'צריכת חלבון נמוכה', items:[
+      `אכלת ${t.protein}g חלבון מתוך יעד ${g.proteinGoal}g`,
+      'הוסף: עוף, ביצים, דגים, קטניות, גבינה',
+      'חלבון חיוני לשמירה על מסת שריר',
+      g.goal === 'gain' ? 'לבניית שריר — שאף ל-1.6g חלבון לכל ק"ג משקל' : ''
+    ].filter(Boolean)});
+  }
+
+  // Fiber advice
+  if (t.cal > 500 && t.fiber < g.fiberGoal * 0.5) {
+    advices.push({type:'info', icon:'🥦', title:'הגדל צריכת סיבים תזונתיים', items:[
+      `אכלת ${t.fiber}g סיבים מתוך ${g.fiberGoal}g מומלץ`,
+      'הוסף: ירקות, פירות, קטניות, דגנים מלאים',
+      'סיבים מעניקים תחושת שובע ממושכת',
+      'עדשים, שיבולת שועל ואבוקדו עשירים בסיבים'
+    ]});
+  }
+
+  // Water advice
+  const waterMl = waterCups * 250;
+  if (hour >= 12 && waterMl < 1000) {
+    advices.push({type:'info', icon:'💧', title:'שתה יותר מים!', items:[
+      `שתית ${waterMl}מ"ל מתוך 2000מ"ל מומלץ`,
+      'מחסור במים גורם לעייפות ורעב מדומה',
+      `מומלץ: ${Math.round(g.weight * 35)}מ"ל ביום עבור ${g.weight}ק"ג`,
+      'תשמור כוס מים ליד שולחן העבודה'
+    ]});
+  }
+
+  // Goal-specific advice
+  if (t.cal > 0) {
+    if (g.goal === 'lose') {
+      advices.push({type:'info', icon:'🎯', title:'טיפים לירידה במשקל', items:[
+        'אכול לאט — הגוף צריך 20 דקות לחוש שובע',
+        'העדף חלבון ושומן בריא על פני פחמימות פשוטות',
+        'ארוחה אחרונה לפחות שעתיים לפני השינה',
+        'שינה מספקת מסייעת לוויסות הורמוני הרעב'
+      ]});
+    } else if (g.goal === 'gain') {
+      advices.push({type:'info', icon:'💪', title:'טיפים לעלייה במסה', items:[
+        'אכול יותר? הוסף אגוזים, שמן זית, אבוקדו',
+        `יעד חלבון: ${Math.round(g.weight * 1.6)}g ביום`,
+        'ארוחה אחרי אימון חשובה מאוד — חלבון+פחמימות',
+        'שיבולת שועל עם בננה — ארוחת בוקר מושלמת לעלייה'
+      ]});
+    }
+  }
+
+  adviceEl.innerHTML = advices.slice(0, 2).map(a => `
+    <div class="advice-box ${a.type} fade-in">
+      <div class="advice-title">${a.icon} ${a.title}</div>
+      <ul class="advice-list">
+        ${a.items.map(i => `<li>${i}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+// ========================
+// MEAL LOG
+// ========================
+function renderMealLog() {
+  const container = document.getElementById('mealLog');
+  const empty = document.getElementById('logEmpty');
+  if (!container) return;
+
+  const meals = Object.entries(todayLog);
+  if (meals.length === 0) {
+    container.innerHTML = '';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  container.innerHTML = meals.map(([type, items]) => {
+    const info = MEAL_TYPES[type] || {label:type, icon:'🍽️'};
+    const total = items.reduce((acc, i) => ({
+      cal: acc.cal+i.cal, protein: acc.protein+i.protein,
+      carbs: acc.carbs+i.carbs, fat: acc.fat+i.fat
+    }), {cal:0,protein:0,carbs:0,fat:0});
+
+    return `<div class="meal-section fade-in card" style="margin-bottom:16px;padding:0;overflow:hidden">
+      <div class="meal-header" onclick="toggleMeal('${type}')">
+        <div class="meal-title">
+          <span class="meal-icon">${info.icon}</span>
+          <span>${info.label}</span>
+          <span class="tag tag-blue">${items.length} פריטים</span>
+        </div>
+        <div class="meal-total">
+          <strong>${Math.round(total.cal)}</strong> קל |
+          חל: ${Math.round(total.protein)}g |
+          פח: ${Math.round(total.carbs)}g |
+          שו: ${Math.round(total.fat)}g
+        </div>
+      </div>
+      <div class="meal-items" id="meal-${type}">
+        ${items.map((item, idx) => `
+          <div class="food-item">
+            <div>
+              <div class="food-name">${item.name} <span style="color:var(--text-muted);font-size:0.8rem">(${item.amount}g)</span></div>
+              <div class="food-macros">חל: ${Math.round(item.protein)}g | פח: ${Math.round(item.carbs)}g | שו: ${Math.round(item.fat)}g | סיב: ${Math.round(item.fiber)}g</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="food-cal-badge">${Math.round(item.cal)} קל</span>
+              <button class="remove-btn" onclick="removeItem('${type}', ${idx})">✕</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleMeal(type) {
+  const el = document.getElementById('meal-'+type);
+  if (el) el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+
+function removeItem(mealType, idx) {
+  todayLog[mealType].splice(idx, 1);
+  if (todayLog[mealType].length === 0) delete todayLog[mealType];
+  saveTodayLog();
+  renderMealLog();
+  updateDashboard();
+  showNotif('🗑️ פריט הוסר', 'info');
+}
+
+// ========================
+// FOOD SEARCH
+// ========================
+function searchFood(query) {
+  const dropdown = document.getElementById('foodDropdown');
+  if (!query || query.length < 1) { dropdown.style.display = 'none'; return; }
+
+  const results = FOODS.filter(f =>
+    f.name.includes(query) || f.category.includes(query)
+  ).slice(0, 10);
+
+  if (results.length === 0) { dropdown.style.display = 'none'; return; }
+
+  dropdown.innerHTML = results.map((f, i) => `
+    <div class="dropdown-item" onclick="selectFood(${FOODS.indexOf(f)})">
+      <div>
+        <div>${f.name}</div>
+        <div class="food-cal">${f.category}</div>
+      </div>
+      <div class="food-cal">${f.cal} קל/100g</div>
+    </div>
+  `).join('');
+  dropdown.style.display = 'block';
+}
+
+function selectFood(idx) {
+  selectedFood = FOODS[idx];
+  document.getElementById('foodSearch').value = selectedFood.name;
+  document.getElementById('foodDropdown').style.display = 'none';
+  updateNutritionTips();
+}
+
+function updateNutritionTips() {
+  const tipsEl = document.getElementById('nutritionTips');
+  if (!tipsEl || !selectedFood) return;
+  const f = selectedFood;
+
+  let tips = [];
+  if (f.fiber > 5) tips.push('✅ עשיר בסיבים תזונתיים');
+  if (f.protein > 15) tips.push('💪 מקור חלבון מצוין');
+  if (f.fat < 3 && f.cal < 100) tips.push('✅ דל קלוריות ושומן');
+  if (f.fat > 30) tips.push('⚠️ עשיר בשומן — אכול במתינות');
+  if (f.carbs > 50) tips.push('⚡ עשיר בפחמימות — שים לב לכמות');
+  if (f.cal > 400) tips.push('🔴 צפוף קלורית — מנה קטנה מספיקה');
+  if (f.category === 'ירקות') tips.push('🥦 ירק מזין — אין מגבלה!');
+  if (f.category === 'דגים') tips.push('🐟 עשיר באומגה-3');
+  if (f.category === 'קטניות') tips.push('🌿 מקור צמחי לחלבון וסיבים');
+
+  tipsEl.innerHTML = `
+    <div style="margin-bottom:10px">
+      <strong>${f.name}</strong> — ל-100 גרם:
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.85rem;margin-bottom:12px">
+      <span>🔥 ${f.cal} קלוריות</span>
+      <span>💪 ${f.protein}g חלבון</span>
+      <span>⚡ ${f.carbs}g פחמימות</span>
+      <span>🧈 ${f.fat}g שומן</span>
+      <span>🌿 ${f.fiber}g סיבים</span>
+    </div>
+    ${tips.length ? `<div style="font-size:0.83rem;line-height:1.8">${tips.join('<br>')}</div>` : ''}
+  `;
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-box')) {
+    const dd = document.getElementById('foodDropdown');
+    if (dd) dd.style.display = 'none';
+  }
+});
+
+// ========================
+// ADD TO CURRENT MEAL
+// ========================
+function addSelectedFood() {
+  if (!selectedFood) { showNotif('⚠️ בחר מזון תחילה', 'warning'); return; }
+  const amount = parseFloat(document.getElementById('foodAmount').value) || 100;
+  const factor = amount / 100;
+
+  currentMealItems.push({
+    name: selectedFood.name,
+    amount: amount,
+    cal: selectedFood.cal * factor,
+    protein: selectedFood.protein * factor,
+    carbs: selectedFood.carbs * factor,
+    fat: selectedFood.fat * factor,
+    fiber: selectedFood.fiber * factor,
+  });
+
+  document.getElementById('foodSearch').value = '';
+  document.getElementById('foodAmount').value = '100';
+  selectedFood = null;
+  renderCurrentMeal();
+  showNotif(`✅ ${currentMealItems[currentMealItems.length-1].name} נוסף`, 'success');
+}
+
+function addCustomFood() {
+  const name = document.getElementById('customName').value;
+  const cal = parseFloat(document.getElementById('customCal').value) || 0;
+  const protein = parseFloat(document.getElementById('customProtein').value) || 0;
+  const carbs = parseFloat(document.getElementById('customCarbs').value) || 0;
+  const fat = parseFloat(document.getElementById('customFat').value) || 0;
+  const fiber = parseFloat(document.getElementById('customFiber').value) || 0;
+  const amount = parseFloat(document.getElementById('customAmount').value) || 100;
+
+  if (!name) { showNotif('⚠️ הכנס שם מזון', 'warning'); return; }
+  const factor = amount / 100;
+
+  currentMealItems.push({ name, amount, cal: cal*factor, protein: protein*factor, carbs: carbs*factor, fat: fat*factor, fiber: fiber*factor });
+  renderCurrentMeal();
+  showNotif(`✅ ${name} נוסף לארוחה`, 'success');
+
+  ['customName','customCal','customProtein','customCarbs','customFat','customFiber'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('customAmount').value = '100';
+}
+
+function renderCurrentMeal() {
+  const container = document.getElementById('currentMealItems');
+  const totalsContainer = document.getElementById('currentMealTotals');
+  if (!container) return;
+
+  if (currentMealItems.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="icon">🥘</div><p>לא נבחרו פריטים עדיין</p></div>`;
+    if (totalsContainer) totalsContainer.style.display = 'none';
+    return;
+  }
+
+  const total = currentMealItems.reduce((acc, i) => ({
+    cal: acc.cal+i.cal, protein: acc.protein+i.protein,
+    carbs: acc.carbs+i.carbs, fat: acc.fat+i.fat, fiber: acc.fiber+i.fiber
+  }), {cal:0,protein:0,carbs:0,fat:0,fiber:0});
+
+  container.innerHTML = currentMealItems.map((item, idx) => `
+    <div class="food-item">
+      <div>
+        <div class="food-name">${item.name} <span style="color:var(--text-muted);font-size:0.8rem">(${item.amount}g)</span></div>
+        <div class="food-macros">${Math.round(item.cal)} קל | חל: ${Math.round(item.protein)}g | פח: ${Math.round(item.carbs)}g</div>
+      </div>
+      <button class="remove-btn" onclick="removeFromCurrent(${idx})">✕</button>
+    </div>
+  `).join('');
+
+  if (totalsContainer) {
+    totalsContainer.style.display = 'block';
+    const display = document.getElementById('mealTotalsDisplay');
+    if (display) {
+      display.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.88rem">
+          <div>🔥 <strong>${Math.round(total.cal)}</strong> קלוריות</div>
+          <div>💪 <strong>${Math.round(total.protein)}g</strong> חלבון</div>
+          <div>⚡ <strong>${Math.round(total.carbs)}g</strong> פחמימות</div>
+          <div>🧈 <strong>${Math.round(total.fat)}g</strong> שומן</div>
+          <div>🌿 <strong>${Math.round(total.fiber)}g</strong> סיבים</div>
+        </div>
+      `;
+    }
+  }
+}
+
+function removeFromCurrent(idx) {
+  currentMealItems.splice(idx, 1);
+  renderCurrentMeal();
+}
+
+function saveMeal() {
+  if (currentMealItems.length === 0) { showNotif('⚠️ הוסף פריטים לארוחה', 'warning'); return; }
+  const type = document.getElementById('mealType').value;
+  if (!todayLog[type]) todayLog[type] = [];
+  todayLog[type].push(...currentMealItems);
+  currentMealItems = [];
+  renderCurrentMeal();
+  saveTodayLog();
+  updateDashboard();
+  renderMealLog();
+  showTab('dashboard');
+  showNotif(`✅ ארוחה נשמרה! +${MEAL_TYPES[type]?.icon || ''} ${MEAL_TYPES[type]?.label || type}`, 'success');
+}
+
+function saveTodayLog() {
+  lsSet('nutritionLog_' + getToday(), JSON.stringify(todayLog));
+}
+
+// ========================
+// WATER
+// ========================
+function initWaterCups() {
+  const container = document.getElementById('waterCups');
+  if (!container) return;
+  const MAX_CUPS = 8;
+  container.innerHTML = '';
+  for (let i = 0; i < MAX_CUPS; i++) {
+    const cup = document.createElement('div');
+    cup.className = 'water-cup' + (i < waterCups ? ' filled' : '');
+    cup.textContent = '🥤';
+    cup.onclick = () => toggleWater(i);
+    container.appendChild(cup);
+  }
+  const amountEl = document.getElementById('waterAmount');
+  if (amountEl) amountEl.textContent = waterCups * 250;
+}
+
+function toggleWater(idx) {
+  waterCups = idx < waterCups ? idx : idx + 1;
+  lsSet('nutritionWater_' + getToday(), waterCups);
+  initWaterCups();
+  updateDashboard();
+  if (waterCups * 250 >= 2000) showNotif('🎉 הגעת ליעד המים היומי!', 'success');
+}
+
+// ========================
+// PROFILE
+// ========================
+function renderProfile() {
+  const p = profile;
+  const header = document.getElementById('profileHeader');
+  if (header) {
+    header.innerHTML = `
+      <div class="profile-avatar">${p.gender === 'female' ? '👩' : '👨'}</div>
+      <div class="profile-name">${p.name || 'המשתמש שלי'}</div>
+      <div class="profile-stats">
+        <div class="profile-stat"><div class="val">${p.age}</div><div class="lbl">גיל</div></div>
+        <div class="profile-stat"><div class="val">${p.weight}ק"ג</div><div class="lbl">משקל</div></div>
+        <div class="profile-stat"><div class="val">${p.height}ס"מ</div><div class="lbl">גובה</div></div>
+        <div class="profile-stat"><div class="val">${p.calGoal}</div><div class="lbl">קל' יומי</div></div>
+        <div class="profile-stat"><div class="val">${p.bmr}</div><div class="lbl">BMR</div></div>
+      </div>
+    `;
+  }
+
+  const fields = ['name','age','weight','height','gender','activity','goal'];
+  fields.forEach(f => {
+    const el = document.getElementById('prof-'+f);
+    if (el) el.value = p[f] || '';
+  });
+
+  const goalsEl = document.getElementById('goalsDisplay');
+  if (goalsEl) {
+    const goalLabel = {lose:'⬇️ ירידה במשקל', maintain:'⚖️ שמירה על משקל', gain:'⬆️ עלייה במסה'};
+    goalsEl.innerHTML = `
+      <div style="display:grid;gap:10px;font-size:0.9rem">
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד</span>
+          <strong>${goalLabel[p.goal]}</strong>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">BMR (קצב בסיסי)</span>
+          <strong>${p.bmr} קל'</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">TDEE (כולל פעילות)</span>
+          <strong>${p.tdee} קל'</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד קלוריות יומי</span>
+          <strong style="color:var(--primary)">${p.calGoal} קל'</strong>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד חלבון</span>
+          <strong style="color:#42A5F5">${p.proteinGoal}g</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד פחמימות</span>
+          <strong style="color:#FFA726">${p.carbGoal}g</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד שומן</span>
+          <strong style="color:#EF5350">${p.fatGoal}g</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד סיבים</span>
+          <strong style="color:#66BB6A">${p.fiberGoal}g</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text-muted)">יעד מים</span>
+          <strong style="color:#42A5F5">${Math.round(p.weight * 35)}מ"ל</strong>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function saveProfile() {
+  profile.name = document.getElementById('prof-name').value;
+  profile.age = parseInt(document.getElementById('prof-age').value);
+  profile.weight = parseFloat(document.getElementById('prof-weight').value);
+  profile.height = parseFloat(document.getElementById('prof-height').value);
+  profile.gender = document.getElementById('prof-gender').value;
+  profile.activity = parseFloat(document.getElementById('prof-activity').value);
+  profile.goal = document.getElementById('prof-goal').value;
+
+  calculateGoals();
+  lsSet('nutritionProfile', JSON.stringify(profile));
+  renderProfile();
+  updateDashboard();
+  showNotif('✅ פרופיל עודכן בהצלחה!', 'success');
+}
+
+// ========================
+// TABS
+// ========================
+function showTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+name)?.classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.getAttribute('onclick')?.includes("'"+name+"'")) t.classList.add('active');
+  });
+  if (name === 'profile') renderProfile();
+  if (name === 'log') renderMealLog();
+  if (name === 'history') renderHistory();
+}
+
+// ========================
+// RESET
+// ========================
+function resetDay() {
+  if (!confirm('האם לאפס את כל נתוני היום? פעולה זו בלתי הפיכה.')) return;
+  todayLog = {};
+  waterCups = 0;
+  currentMealItems = [];
+  saveTodayLog();
+  lsSet('nutritionWater_' + getToday(), 0);
+  initWaterCups();
+  updateDashboard();
+  renderMealLog();
+  renderCurrentMeal();
+  showNotif('🔄 היום אופס בהצלחה', 'info');
+}
+
+// ========================
+// NOTIFICATIONS
+// ========================
+function showNotif(msg, type='success') {
+  const el = document.getElementById('notif');
+  el.textContent = msg;
+  el.className = `notif ${type} show`;
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ========================
+// WEEKLY HISTORY
+// ========================
+const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const DAY_NAMES_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MEAL_LABELS = {
+  breakfast:'🌅 Breakfast', morning_snack:'☕ Morning Snack',
+  lunch:'🌞 Lunch', afternoon_snack:'🍎 Afternoon Snack',
+  dinner:'🌙 Dinner', night_snack:'🌙 Late Snack'
+};
+
+function getPastDates(days) {
+  const dates = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    dates.push(d.toISOString().split('T')[0]);
+  }
+  return dates;
+}
+
+function loadWeekData() {
+  const dates = getPastDates(7);
+  return dates.map(date => {
+    const raw = lsGet('nutritionLog_' + date);
+    const log = raw ? JSON.parse(raw) : {};
+    const items = Object.values(log).flat();
+    const totals = items.reduce((acc, item) => ({
+      cal: acc.cal + (item.cal||0),
+      protein: acc.protein + (item.protein||0),
+      carbs: acc.carbs + (item.carbs||0),
+      fat: acc.fat + (item.fat||0),
+      fiber: acc.fiber + (item.fiber||0),
+    }), {cal:0, protein:0, carbs:0, fat:0, fiber:0});
+
+    const d = new Date(date + 'T12:00:00');
+    return {
+      date,
+      dayName: DAY_NAMES[d.getDay()],
+      dayShort: DAY_NAMES_SHORT[d.getDay()],
+      displayDate: d.toLocaleDateString('en-GB', {day:'numeric', month:'short'}),
+      isToday: date === getToday(),
+      log,
+      totals: {
+        cal: Math.round(totals.cal),
+        protein: Math.round(totals.protein),
+        carbs: Math.round(totals.carbs),
+        fat: Math.round(totals.fat),
+        fiber: Math.round(totals.fiber),
+      },
+      hasData: items.length > 0,
+    };
+  });
+}
+
+function renderHistory() {
+  const weekData = loadWeekData();
+  renderWeekBarChart(weekData);
+  renderWeeklyTotals(weekData);
+  renderDayCards(weekData);
+}
+
+function renderWeekBarChart(weekData) {
+  const chartEl = document.getElementById('weekBarChart');
+  const labelsEl = document.getElementById('weekDayLabels');
+  if (!chartEl) return;
+
+  const maxCal = Math.max(...weekData.map(d => d.totals.cal), profile.calGoal || 2000, 100);
+  const goalPct = ((profile.calGoal || 2000) / maxCal) * 100;
+
+  chartEl.style.position = 'relative';
+  chartEl.innerHTML = weekData.map((day, i) => {
+    const pct = day.hasData ? Math.min((day.totals.cal / maxCal) * 100, 100) : 0;
+    const over = day.totals.cal > (profile.calGoal || 2000);
+    const color = !day.hasData ? 'var(--border)'
+      : over ? 'linear-gradient(to top, #EF5350, #FF7043)'
+      : day.isToday ? 'linear-gradient(to top, #4CAF50, #81C784)'
+      : 'linear-gradient(to top, #42A5F5, #64B5F6)';
+
+    return `<div class="bar-col" onclick="openDayCard('${day.date}')">
+      <div class="bar-cal-label">${day.hasData ? day.totals.cal : ''}</div>
+      <div class="bar-fill" style="height:${pct}%;background:${color}"></div>
+    </div>`;
+  }).join('');
+
+  // Goal line
+  const goalLine = document.createElement('div');
+  goalLine.style.cssText = `position:absolute;left:0;right:0;bottom:${goalPct}%;border-top:2px dashed rgba(255,167,38,0.6);pointer-events:none`;
+  goalLine.title = `Goal: ${profile.calGoal} cal`;
+  chartEl.appendChild(goalLine);
+
+  labelsEl.innerHTML = weekData.map(day =>
+    `<div class="bar-day-label ${day.isToday ? 'today' : ''}">${day.isToday ? 'Today' : day.dayShort}</div>`
+  ).join('');
+}
+
+function renderWeeklyTotals(weekData) {
+  const el = document.getElementById('weeklyTotals');
+  if (!el) return;
+  const daysWithData = weekData.filter(d => d.hasData).length;
+  const weekCal = weekData.reduce((s, d) => s + d.totals.cal, 0);
+  const weekProt = weekData.reduce((s, d) => s + d.totals.protein, 0);
+  const avgCal = daysWithData > 0 ? Math.round(weekCal / daysWithData) : 0;
+
+  const onGoalDays = weekData.filter(d => d.hasData &&
+    d.totals.cal >= (profile.calGoal||2000) * 0.8 &&
+    d.totals.cal <= (profile.calGoal||2000) * 1.15).length;
+
+  el.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-value" style="color:var(--primary)">${weekCal}</div>
+      <div class="stat-label">Total Calories</div>
+      <div class="stat-sub">this week</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#42A5F5">${avgCal}</div>
+      <div class="stat-label">Avg / Day</div>
+      <div class="stat-sub">goal: ${profile.calGoal||0}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#FFA726">${onGoalDays}<span style="font-size:1rem">/${daysWithData}</span></div>
+      <div class="stat-label">On Target Days</div>
+      <div class="stat-sub">${daysWithData} days tracked</div>
+    </div>`;
+}
+
+function renderDayCards(weekData) {
+  const el = document.getElementById('weeklyDayCards');
+  if (!el) return;
+
+  // Show newest first
+  el.innerHTML = [...weekData].reverse().map(day => {
+    const overGoal = day.totals.cal > (profile.calGoal||2000) * 1.15;
+    const underGoal = day.hasData && day.totals.cal < (profile.calGoal||2000) * 0.6;
+    const onGoal = day.hasData && !overGoal && !underGoal;
+    const dotColor = !day.hasData ? 'var(--border)' : overGoal ? 'var(--danger)' : onGoal ? 'var(--primary)' : 'var(--warning)';
+    const calColor = !day.hasData ? 'var(--text-muted)' : overGoal ? 'var(--danger)' : onGoal ? 'var(--primary)' : 'var(--warning)';
+
+    const mealsHtml = day.hasData
+      ? Object.entries(day.log).map(([type, items]) => {
+          const mealCal = Math.round(items.reduce((s,i)=>s+i.cal,0));
+          return `<div class="day-meal-item">
+            <div>
+              <div class="day-meal-type">${MEAL_LABELS[type]||type}</div>
+              <div>${items.map(i=>i.name).join(', ')}</div>
+            </div>
+            <div style="font-weight:700;color:var(--primary);white-space:nowrap;margin-right:8px">${mealCal} cal</div>
+          </div>`;
+        }).join('')
+      : `<div class="no-data-day">No meals logged this day</div>`;
+
+    return `<div class="day-card fade-in" id="daycard-${day.date}">
+      <div class="day-card-header" onclick="toggleDayCard('${day.date}')">
+        <div>
+          <div class="day-name" style="display:flex;align-items:center;gap:8px">
+            <div class="goal-dot" style="background:${dotColor}"></div>
+            ${day.isToday ? '<span style="color:var(--primary)">Today</span>' : day.dayName}
+          </div>
+          <div class="day-date">${day.displayDate}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="day-cal" style="color:${calColor}">
+            ${day.hasData ? day.totals.cal + ' cal' : '—'}
+          </div>
+          <span style="color:var(--text-muted);font-size:0.8rem">▼</span>
+        </div>
+      </div>
+      <div class="day-card-body" id="daybody-${day.date}">
+        ${day.hasData ? `
+        <div class="day-macro-row">
+          <div><div class="macro-val" style="color:#42A5F5">${day.totals.protein}g</div><div>Protein</div></div>
+          <div><div class="macro-val" style="color:#FFA726">${day.totals.carbs}g</div><div>Carbs</div></div>
+          <div><div class="macro-val" style="color:#EF5350">${day.totals.fat}g</div><div>Fat</div></div>
+          <div><div class="macro-val" style="color:#66BB6A">${day.totals.fiber}g</div><div>Fiber</div></div>
+        </div>` : ''}
+        ${mealsHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleDayCard(date) {
+  const body = document.getElementById('daybody-' + date);
+  if (body) body.classList.toggle('open');
+}
+
+function openDayCard(date) {
+  showTab('history');
+  setTimeout(() => {
+    const body = document.getElementById('daybody-' + date);
+    if (body) {
+      body.classList.add('open');
+      body.closest('.day-card')?.scrollIntoView({behavior:'smooth', block:'center'});
+    }
+  }, 100);
+}
+
+function cleanOldData() {
+  // Remove nutrition logs older than 7 days (handles user-prefixed keys)
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 7);
+  try {
+    Object.keys(localStorage).forEach(key => {
+      // key could be "nutritionLog_DATE" or "user@e.com:nutritionLog_DATE"
+      const base = key.includes(':') ? key.split(':').slice(1).join(':') : key;
+      if (base.startsWith('nutritionLog_')) {
+        const dateStr = base.replace('nutritionLog_', '');
+        if (new Date(dateStr) < cutoff) localStorage.removeItem(key);
+      }
+    });
+  } catch(e) {}
+}
+
+// ========================
+// SERVICE WORKER (PWA)
+// ========================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// ========================
+// START
+// ========================
+document.body.classList.add('auth-locked'); // block all interaction until logged in
+
+if (checkSession()) {
+  // Resume existing session
+  document.body.classList.remove('auth-locked');
+  cleanOldData();
+  init();
+}
+// else: auth overlay is visible, body is locked — user must log in
+</script>
+</body>
+</html>
