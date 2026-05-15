@@ -97,7 +97,103 @@
   .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
   @media (max-width: 768px) {
     .grid-2, .grid-3 { grid-template-columns: 1fr; }
-    .container { padding: 16px; }
+    .container { padding: 12px; }
+  }
+
+  /* ── BOTTOM NAV (mobile only) ───────────────────────── */
+  .bottom-nav {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    /* Hide top tabs, show bottom nav */
+    .tabs { display: none; }
+
+    .bottom-nav {
+      display: flex;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #1a1d2e;
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 150;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    }
+
+    .bottom-tab {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 3px;
+      min-height: 56px;
+      padding: 8px 4px;
+      background: none; border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.65rem;
+      font-weight: 600;
+      transition: color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-tab .tab-icon { font-size: 1.35rem; line-height: 1; }
+    .bottom-tab.active { color: var(--primary); }
+    .bottom-tab.active .tab-icon { filter: drop-shadow(0 0 6px rgba(76,175,80,0.6)); }
+
+    /* Body padding so content isn't behind bottom nav */
+    body {
+      padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    }
+
+    /* Header: compact + Dynamic Island safe area */
+    header {
+      padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+    }
+    .logo { font-size: 1.1rem; gap: 6px; }
+    .logo-icon { font-size: 1.4rem; }
+    .date-display { display: none; }
+    #header-user { font-size: 0.78rem; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .reset-btn { padding: 5px 10px; font-size: 0.75rem; }
+
+    /* Bigger tap targets for all buttons */
+    .btn { min-height: 44px; font-size: 1rem; }
+    input, select { min-height: 44px; font-size: 1rem; }
+    .remove-btn { min-width: 36px; min-height: 36px; font-size: 1.1rem; }
+
+    /* Cards */
+    .card { padding: 14px; border-radius: 12px; }
+    .card-title { font-size: 0.95rem; }
+
+    /* Stat cards */
+    .stat-value { font-size: 1.8rem; }
+
+    /* Ring */
+    .ring-wrap { width: 100px; height: 100px; }
+    .ring-wrap svg { width: 100px; height: 100px; }
+    .ring-center .val { font-size: 1.2rem; }
+
+    /* Weekly bar chart */
+    #weekBarChart { height: 100px; }
+
+    /* Onboarding card */
+    .onboard-card { padding: 24px 20px; }
+
+    /* Auth overlay & card — full screen on mobile */
+    #auth-overlay { align-items: flex-start; padding: 0; background: var(--card); }
+    .auth-card {
+      width: 100%; min-height: 100dvh;
+      border: none; border-radius: 0;
+      padding: calc(60px + env(safe-area-inset-top)) 28px 40px;
+      display: flex; flex-direction: column; justify-content: center;
+      box-shadow: none;
+    }
+    .auth-title { font-size: 1.4rem; }
+    .auth-logo { font-size: 2.5rem; margin-bottom: 4px; }
+
+    /* Add meal page — single column */
+    #page-add .grid-2 { grid-template-columns: 1fr; }
+
+    /* Day macro row — 2 cols on mobile */
+    .day-macro-row { grid-template-columns: repeat(2,1fr); }
   }
 
   /* CARDS */
@@ -999,6 +1095,30 @@
 
 <!-- NOTIFICATION -->
 <div class="notif" id="notif"></div>
+
+<!-- BOTTOM NAV (mobile only) -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bottom-tab active" id="btab-dashboard" onclick="showTab('dashboard')">
+    <span class="tab-icon">📊</span>
+    <span>Dashboard</span>
+  </button>
+  <button class="bottom-tab" id="btab-log" onclick="showTab('log')">
+    <span class="tab-icon">🍽️</span>
+    <span>Meals</span>
+  </button>
+  <button class="bottom-tab" id="btab-add" onclick="showTab('add')">
+    <span class="tab-icon">➕</span>
+    <span>Add</span>
+  </button>
+  <button class="bottom-tab" id="btab-history" onclick="showTab('history')">
+    <span class="tab-icon">📅</span>
+    <span>Weekly</span>
+  </button>
+  <button class="bottom-tab" id="btab-profile" onclick="showTab('profile')">
+    <span class="tab-icon">👤</span>
+    <span>Profile</span>
+  </button>
+</nav>
 
 <script>
 // ========================
@@ -2029,10 +2149,13 @@ function saveProfile() {
 function showTab(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.bottom-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-'+name)?.classList.add('active');
   document.querySelectorAll('.tab').forEach(t => {
     if (t.getAttribute('onclick')?.includes("'"+name+"'")) t.classList.add('active');
   });
+  const btab = document.getElementById('btab-'+name);
+  if (btab) btab.classList.add('active');
   if (name === 'profile') renderProfile();
   if (name === 'log') renderMealLog();
   if (name === 'history') renderHistory();
